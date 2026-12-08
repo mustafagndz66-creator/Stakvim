@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- takvim yaprağı -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M36,37h36a5,5 0,0 1,5 5v32a5,5 0,0 1,-5 5h-36a5,5 0,0 1,-5 -5v-32a5,5 0,0 1,5 -5z" />
+    <path android:fillColor="#FFB0060F"
+        android:pathData="M36,37h36a5,5 0,0 1,5 5v6h-46v-6a5,5 0,0 1,5 -5z" />
+    <!-- halkalar -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M41,31h5v11h-5zM62,31h5v11h-5z" />
+    <!-- günler -->
+    <path android:fillColor="#FFE30A17"
+        android:pathData="M37,54h9v8h-9zM50,54h9v8h-9zM63,54h8v8h-8zM37,66h9v8h-9zM50,66h9v8h-9z" />
+    <!-- bayram günü -->
+    <path android:fillColor="#FFE9AD3C"
+        android:pathData="M63,66h8v8h-8z" />
+</vector>

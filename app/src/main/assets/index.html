@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fold Takvim</title>
+<meta name="claude:search" content="Türkçe kişisel takvim uygulaması: aylık görünüm, etkinlik ekleme, düzenleme ve hatırlatma. Resmî tatiller, Ramazan ve Kurban Bayramı günleri kırmızı ve altın renkle işaretlenir, sıradaki tatile kalan gün sayılır. Katlanabilir telefonun dış ve iç ekranına uyum sağlar; etkinlikler .ics olarak telefon takvimine aktarılabilir. Yaprak takvim ve ajanda benzeri.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sakin, güvenilir, günlük araç — profesyonel ajanda
+   IDEA: Türk yaprak takvimi: kırmızı başlık bandı, büyük gün numarası yaprağı
+   PICTURE: ay ızgarası kendisi; iç ekranda yanında "günün yaprağı"
+   COLOUR+TYPE: bayrak kırmızısı tatil, altın bayram, mavi etkinlik; Manrope + Inter
+   LAYOUT: dış ekran tek sütun; ≥700px (iç ekran) ızgara | yaprak iki panel */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111214);--pan:light-dark(#f6f5f2,#1a1b1e);--ink:light-dark(#16181d,#f1f1ef);--mut:light-dark(#6a6e77,#9b9fa7);--line:light-dark(#e7e6e2,#2a2c30);--red:light-dark(#e30a17,#ff4d55);--redS:light-dark(#fdecec,#3a1517);--gold:light-dark(#a86a00,#e9ad3c);--goldS:light-dark(#fbf0d9,#36290f);--blue:light-dark(#1f4fd1,#86a3ff);--blueS:light-dark(#e8eefc,#1b2544)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Manrope,Inter,sans-serif;margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:12px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.hid{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--red);color:#fff;padding:12px max(4vw,14px) 14px}
+.bar{display:flex;align-items:center;gap:6px;max-width:1240px;margin:0 auto}
+.bar h1{font-size:clamp(26px,6vw,40px);font-weight:800;flex:1;white-space:nowrap}
+.bar h1 small{font-weight:600;opacity:.8;font-size:.62em;margin-left:6px}
+.ib{width:44px;color:#fff;font-size:22px;line-height:1}
+.ib:hover{background:#ffffff22}
+.tb{color:#fff;border:1.5px solid #ffffffaa;padding:0 14px;font-weight:600;font-size:14px}
+.next{max-width:1240px;margin:8px auto 0;display:flex;gap:10px;align-items:center;font-size:14px;opacity:.95;flex-wrap:wrap}
+.next b{font-weight:700}.pill{background:#ffffff26;border-radius:99px;padding:2px 10px;white-space:nowrap;font-weight:600}
+</style>
+<header class="top">
+  <div class="bar">
+    <button class="ib" id="prev" aria-label="Önceki ay">‹</button>
+    <h1 id="mt">Takvim</h1>
+    <button class="ib" id="nxt" aria-label="Sonraki ay">›</button>
+    <button class="tb" id="today">Bugün</button>
+  </div>
+  <div class="next" id="nextHol"></div>
+</header>
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:14px max(4vw,12px) 110px;display:grid;gap:18px}
+@media(min-width:700px){.wrap{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:start}.side{position:sticky;top:12px}}
+.dow,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.dow div{font-size:13px;color:var(--mut);text-align:center;padding:4px 0;font-weight:600}
+.dow div:nth-child(n+6){color:var(--red)}
+.grid{gap:4px;touch-action:pan-y}
+.c{position:relative;aspect-ratio:1/1.08;border-radius:12px;padding:6px 5px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:44px;background:var(--bg);border:1px solid transparent;text-align:center}
+@media(min-width:700px){.c{aspect-ratio:1/.92;align-items:stretch;text-align:left;padding:7px 8px}}
+.c .n{font:700 17px/1 Manrope,sans-serif}
+.c.o{opacity:.35}.c.we{background:var(--pan)}
+.c.h{background:var(--redS)}.c.h .n{color:var(--red)}
+.c.b{background:var(--goldS)}.c.b .n{color:var(--gold)}
+.c.a{background:repeating-linear-gradient(135deg,var(--goldS) 0 6px,transparent 6px 12px)}
+.c.t .n{background:var(--red);color:#fff;border-radius:99px;padding:5px 7px;margin:-5px -3px}
+.c.s{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset}
+.c .lb{font-size:11px;line-height:1.15;color:var(--mut);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;display:none}
+@media(min-width:700px){.c .lb{display:-webkit-box}}
+.c.h .lb{color:var(--red)}.c.b .lb{color:var(--gold)}
+.dots{display:flex;gap:3px;margin-top:auto;justify-content:center}
+@media(min-width:700px){.dots{justify-content:flex-start}}
+.dots i{width:6px;height:6px;border-radius:9px;background:var(--blue)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-top:10px}
+.leg span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:4px;margin-right:6px;vertical-align:-1px;background:var(--k)}
+</style>
+<main class="wrap">
+  <section aria-label="Aylık görünüm">
+    <div class="dow"><div>Pzt</div><div>Sal</div><div>Çar</div><div>Per</div><div>Cum</div><div>Cmt</div><div>Paz</div></div>
+    <div class="grid" id="grid"></div>
+    <div class="leg"><span style="--k:var(--red)">Resmî tatil</span><span style="--k:var(--gold)">Dinî bayram</span><span style="--k:repeating-linear-gradient(135deg,var(--gold) 0 3px,transparent 3px 6px)">Arife (yarım gün)</span><span style="--k:var(--blue)">Etkinlik</span></div>
+  </section>
+<style>
+.leaf{background:var(--pan);border-radius:20px;padding:18px;border-top:8px solid var(--red)}
+.lh{display:flex;gap:14px;align-items:flex-end}
+.big{font:800 clamp(64px,15vw,96px)/.85 Manrope,sans-serif;letter-spacing:-.03em}
+.lh p{margin:0;color:var(--mut);font-size:15px}.lh strong{display:block;color:var(--ink);font:700 20px/1.2 Manrope,sans-serif}
+.tags{display:flex;flex-direction:column;gap:6px;margin:14px 0 4px}
+.tag{border-radius:10px;padding:8px 12px;font-weight:600;font-size:15px}
+.tag.h{background:var(--redS);color:var(--red)}.tag.b,.tag.a{background:var(--goldS);color:var(--gold)}
+.tag small{display:block;font-weight:500;opacity:.85;font-size:13px}
+.ev{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;padding:11px 4px;border-bottom:1px solid var(--line);text-align:left;width:100%;border-radius:0;align-items:start}
+.ev:hover{background:var(--bg)}
+.ev time{font:700 15px/1.3 Manrope,sans-serif;white-space:nowrap}
+.ev b{display:block;font-weight:600;border-left:3px solid var(--k);padding-left:8px}
+.ev span{display:block;font-size:13px;color:var(--mut);padding-left:11px}
+.empty{color:var(--mut);font-size:15px;padding:14px 0}
+.sec{font:700 16px Manrope,sans-serif;margin:22px 0 4px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lnk{color:var(--blue);font-weight:600;font-size:14px;padding:0 6px}
+.srch{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);font-size:16px;margin-top:6px}
+.st{font-size:12px;color:var(--mut);margin-top:16px}
+</style>
+  <aside class="side">
+    <div class="leaf" id="leaf"></div>
+    <div class="sec"><span>Yaklaşanlar</span><button class="lnk" id="exp">Telefona aktar (.ics)</button></div>
+    <input class="srch" id="q" type="search" placeholder="Etkinliklerde ara…" aria-label="Etkinliklerde ara">
+    <div id="up"></div>
+    <p class="st" id="st">Kaydediliyor: bu cihaz</p>
+  </aside>
+</main>
+<style>
+.fab{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);height:58px;padding:0 22px 0 18px;border-radius:18px;font-weight:700;font-size:16px;box-shadow:0 8px 24px #0004;display:flex;align-items:center;gap:8px;z-index:5}
+.fab::before{content:"+";font-size:26px;font-weight:500;line-height:1}
+.ov{position:fixed;inset:0;background:#0007;z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.sh{background:var(--bg);width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+@media(min-width:700px){.ov{align-items:center}.sh{border-radius:22px}}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sh h2{font-size:22px;margin-bottom:12px}
+.f{display:grid;gap:4px;margin-bottom:12px}.f label{font-size:13px;color:var(--mut);font-weight:600}
+.f input,.f select,.f textarea{min-height:46px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--pan);font-size:16px;width:100%}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sw{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-weight:600}.sw input{width:22px;height:22px;accent-color:var(--red)}
+.cols{display:flex;gap:10px}.cols button{width:44px;background:var(--k);border:3px solid transparent}.cols button[aria-pressed=true]{border-color:var(--ink)}
+.acts{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap}
+.pb{background:var(--red);color:#fff;font-weight:700;padding:0 22px;flex:1}
+.gb{background:var(--pan);font-weight:600;padding:0 16px}
+.db{color:var(--red);font-weight:600;padding:0 12px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:92px;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:14px;z-index:20;display:flex;gap:12px;align-items:center;max-width:92vw;box-shadow:0 8px 24px #0005}
+.toast button{color:var(--bg);font-weight:700;text-decoration:underline;min-height:32px}
+.toast.al{background:var(--red);color:#fff;top:16px;bottom:auto}.toast.al button{color:#fff}
+</style>
+<button class="fab" id="add">Etkinlik ekle</button>
+<div class="ov hid" id="ov" role="dialog" aria-modal="true" aria-labelledby="fh">
+  <form class="sh" id="fm" novalidate>
+    <h2 id="fh">Yeni etkinlik</h2>
+    <div class="f"><label for="ft">Başlık</label><input id="ft" required maxlength="120" placeholder="Örn. Diş randevusu"></div>
+    <div class="f"><label for="fd">Tarih</label><input id="fd" type="date" required></div>
+    <label class="sw"><input type="checkbox" id="fa"> Tüm gün</label>
+    <div class="row" id="tr"><div class="f"><label for="fs">Başlangıç</label><input id="fs" type="time" value="09:00"></div><div class="f"><label for="fe">Bitiş</label><input id="fe" type="time" value="10:00"></div></div>
+    <div class="row">
+      <div class="f"><label for="fr">Hatırlatma</label><select id="fr"><option value="-1">Yok</option><option value="0">Tam zamanında</option><option value="5">5 dk önce</option><option value="15" selected>15 dk önce</option><option value="30">30 dk önce</option><option value="60">1 saat önce</option><option value="1440">1 gün önce</option></select></div>
+      <div class="f"><label for="fp">Tekrar</label><select id="fp"><option value="n">Tekrarlanmaz</option><option value="d">Her gün</option><option value="w">Her hafta</option><option value="m">Her ay</option><option value="y">Her yıl</option></select></div>
+    </div>
+    <div class="f"><label>Renk</label><div class="cols" id="fc"></div></div>
+    <div class="f"><label for="fn">Not</label><textarea id="fn" rows="2" maxlength="500"></textarea></div>
+    <div class="acts"><button type="button" class="db hid" id="fx">Sil</button><button type="button" class="gb hid" id="fcal">Samsung Takvim'e ekle</button><button type="button" class="gb" id="fq">Vazgeç</button><button type="submit" class="pb">Kaydet</button></div>
+  </form>
+</div>
+<div id="toasts"></div>
+<script>
+{
+const $=s=>document.getElementById(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const K=(dt)=>dt.getFullYear()+'-'+pad(dt.getMonth()+1)+'-'+pad(dt.getDate());
+const P=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)};
+const add=(dt,n)=>{const x=new Date(dt);x.setDate(x.getDate()+n);return x};
+const AY=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+const GUN=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+const COL=['var(--blue)','var(--red)','var(--gold)','light-dark(#0f8a6a,#4fd1a5)'];
+const REM={'-1':'','0':'tam zamanında','5':'5 dk önce','15':'15 dk önce','30':'30 dk önce','60':'1 saat önce','1440':'1 gün önce'};
+
+/* Resmî tatiller ve dinî bayramlar (Diyanet takvimi). 2028 tahminidir. */
+const FIX=[['01-01','Yılbaşı','h'],['04-23','Ulusal Egemenlik ve Çocuk Bayramı','h'],['05-01','Emek ve Dayanışma Günü','h'],['05-19',"Atatürk'ü Anma, Gençlik ve Spor Bayramı",'h'],['07-15','Demokrasi ve Millî Birlik Günü','h'],['08-30','Zafer Bayramı','h'],['10-28','Cumhuriyet Bayramı arifesi','a'],['10-29','Cumhuriyet Bayramı','h']];
+const REL={2026:['03-20','05-27'],2027:['03-09','05-16'],2028:['02-26','05-04',1]};
+const HC={};
+function hol(y){
+  if(HC[y])return HC[y];const m={};const put=(k,o)=>(m[k]=m[k]||[]).push(o);
+  FIX.forEach(([d,n,t])=>put(y+'-'+d,{n,t,g:y+d.slice(0,2)+(t=='a'?'c':d),half:t=='a'?'13.00’ten itibaren':''}));
+  const r=REL[y];
+  if(r){const est=r[2]?' (tahmini)':'';
+    [['Ramazan Bayramı',r[0],3],['Kurban Bayramı',r[1],4]].forEach(([nm,d,len])=>{const s=P(y+'-'+d);const g=nm+y;
+      put(K(add(s,-1)),{n:nm+' arifesi'+est,t:'a',g,half:'13.00’ten itibaren'});
+      for(let i=0;i<len;i++)put(K(add(s,i)),{n:nm+' '+(i+1)+'. gün'+est,t:'b',g});});}
+  return HC[y]=m;
+}
+const H=k=>hol(+k.slice(0,4))[k]||[];
+
+/* Durum */
+const LS='foldTakvim.v1';let ev=[];
+try{ev=JSON.parse(localStorage.getItem(LS)||'[]')||[]}catch(e){ev=[]}
+const now=new Date();let view=new Date(now.getFullYear(),now.getMonth(),1),sel=K(now),editId=null,color=0,query='';
+try{const s=sessionStorage.getItem(LS+'sel');if(s){sel=s;const d=P(s);view=new Date(d.getFullYear(),d.getMonth(),1)}}catch(e){}
+
+function occurs(e,k){
+  if(k<e.d)return false;if(k==e.d)return true;const a=P(e.d),b=P(k);
+  switch(e.rep){case'd':return true;case'w':return a.getDay()==b.getDay();case'm':return a.getDate()==b.getDate();case'y':return a.getDate()==b.getDate()&&a.getMonth()==b.getMonth();}
+  return false;
+}
+const on=k=>ev.filter(e=>occurs(e,k)).sort((x,y)=>(x.ad?'':x.s).localeCompare(y.ad?'':y.s));
+
+function renderGrid(){
+  const y=view.getFullYear(),m=view.getMonth();
+  $('mt').innerHTML=AY[m]+'<small>'+y+'</small>';
+  const first=(new Date(y,m,1).getDay()+6)%7,start=add(new Date(y,m,1),-first),tk=K(new Date());
+  const weeks=Math.ceil((first+new Date(y,m+1,0).getDate())/7);let h='';
+  for(let i=0;i<weeks*7;i++){
+    const d=add(start,i),k=K(d),hs=H(k),es=on(k),wd=d.getDay();
+    let c='c';if(d.getMonth()!=m)c+=' o';if(wd==0||wd==6)c+=' we';
+    if(hs.some(x=>x.t=='b'))c+=' b';else if(hs.some(x=>x.t=='h'))c+=' h';else if(hs.some(x=>x.t=='a'))c+=' a';
+    if(k==tk)c+=' t';if(k==sel)c+=' s';
+    const lb=hs.length?hs[0].n:(es[0]?es[0].t:'');
+    h+=`<button class="${c}" data-k="${k}" aria-label="${d.getDate()} ${AY[d.getMonth()]}${hs.length?', '+esc(hs[0].n):''}${es.length?', '+es.length+' etkinlik':''}"><span class="n">${d.getDate()}</span><span class="lb">${esc(lb)}</span><span class="dots">${es.slice(0,3).map(e=>`<i style="background:${COL[e.c||0]}"></i>`).join('')}</span></button>`;
+  }
+  $('grid').innerHTML=h;
+}
+function evRow(e,k,showDate){
+  const d=P(k),tm=e.ad?'Tüm gün':e.s+(e.e?'–'+e.e:'');
+  const meta=[showDate?d.getDate()+' '+AY[d.getMonth()]+' '+GUN[d.getDay()]:'',REM[e.r]?'🔔 '+REM[e.r]:'',e.rep!='n'?{d:'Her gün',w:'Her hafta',m:'Her ay',y:'Her yıl'}[e.rep]:'',e.n||''].filter(Boolean).join(' · ');
+  return `<button class="ev" data-id="${esc(e.id)}" style="--k:${COL[e.c||0]}"><time>${esc(e.ad?'Gün':e.s)}</time><div><b>${esc(e.t)}</b><span>${esc(e.ad?meta:tm+(meta?' · '+meta:''))}</span></div></button>`;
+}
+function renderLeaf(){
+  const d=P(sel),hs=H(sel),es=on(sel);
+  $('leaf').innerHTML=`<div class="lh"><div class="big">${d.getDate()}</div><p><strong>${GUN[d.getDay()]}</strong>${AY[d.getMonth()]} ${d.getFullYear()}</p></div>
+  ${hs.length?'<div class="tags">'+hs.map(x=>`<div class="tag ${x.t}">${esc(x.n)}${x.half?'<small>Yarım gün tatil · '+x.half+'</small>':x.t=='b'?'<small>Dinî bayram · resmî tatil</small>':'<small>Resmî tatil</small>'}</div>`).join('')+'</div>':''}
+  ${es.length?es.map(e=>evRow(e,sel)).join(''):'<p class="empty">Bu gün için etkinlik yok. Eklemek için aşağıdaki düğmeye dokunun.</p>'}`;
+}
+function groups(fromK,days){
+  const out=[];let last=null;
+  for(let i=0;i<days;i++){const k=K(add(P(fromK),i));for(const x of H(k)){if(x.t=='a')continue;
+    if(last&&last.g==x.g){last.end=k;last.len++;continue}
+    last={g:x.g,n:x.n.replace(/ \d\. gün/,''),start:k,end:k,len:1};out.push(last)}}
+  return out;
+}
+function renderNext(){
+  const tk=K(new Date()),g=groups(tk,400)[0];if(!g){$('nextHol').textContent='';return}
+  const left=Math.round((P(g.start)-P(tk))/864e5),s=P(g.start),e=P(g.end);
+  const rng=g.len>1?`${s.getDate()}${s.getMonth()!=e.getMonth()?' '+AY[s.getMonth()]:''}–${e.getDate()} ${AY[e.getMonth()]}`:`${s.getDate()} ${AY[s.getMonth()]} ${GUN[s.getDay()]}`;
+  $('nextHol').innerHTML=`<span>Sıradaki tatil: <b>${esc(g.n)}</b> · ${rng}</span><span class="pill">${left==0?'Bugün':left+' gün kaldı'}</span>`;
+}
+function renderUp(){
+  const tk=K(new Date());let h='';
+  if(query){const q=query.toLocaleLowerCase('tr');const m=ev.filter(e=>(e.t+' '+(e.n||'')).toLocaleLowerCase('tr').includes(q)).sort((a,b)=>b.d.localeCompare(a.d));
+    h=m.length?m.map(e=>evRow(e,e.d,1)).join(''):'<p class="empty">Eşleşen etkinlik yok.</p>';}
+  else{const items=[];for(let i=0;i<45&&items.length<12;i++){const k=K(add(new Date(),i));on(k).forEach(e=>items.push(evRow(e,k,1)))}
+    const hg=groups(tk,120).slice(0,4).map(g=>{const s=P(g.start);const left=Math.round((s-P(tk))/864e5);
+      return `<button class="ev" data-k="${g.start}" style="--k:${/Ramazan|Kurban/.test(g.g)?'var(--gold)':'var(--red)'}"><time>${s.getDate()} ${AY[s.getMonth()].slice(0,3)}</time><div><b>${esc(g.n)}</b><span>${g.len>1?g.len+' gün · ':''}${left==0?'bugün':left+' gün sonra'}</span></div></button>`}).join('');
+    h=(items.length?items.join(''):'<p class="empty">Önümüzdeki 45 günde etkinlik yok.</p>')+'<div class="sec"><span>Yaklaşan tatiller</span></div>'+hg;}
+  $('up').innerHTML=h;
+}
+function render(){renderGrid();renderLeaf();renderUp();renderNext();try{sessionStorage.setItem(LS+'sel',sel)}catch(e){}}
+
+/* Kayıt: Claude hesabına (varsa) + cihaz önbelleği */
+let db=null,col=null,ready=false;
+function cache(){try{localStorage.setItem(LS,JSON.stringify(ev))}catch(e){}}
+function persist(e,del){cache();nativeSync();if(!col||!ready)return;const d=col.doc(e.id);(del?d.delete():d.set(e)).catch(()=>status('Kaydedilemedi — bu cihazda tutuluyor'))}
+function status(t){$('st').textContent=t}
+
+/* Toast */
+function toast(msg,btn,fn,cls,ms){const t=document.createElement('div');t.className='toast '+(cls||'');t.setAttribute('role','status');
+  const s=document.createElement('span');s.textContent=msg;t.append(s);
+  if(btn){const b=document.createElement('button');b.textContent=btn;b.onclick=()=>{fn();t.remove()};t.append(b)}
+  $('toasts').append(t);setTimeout(()=>t.remove(),ms||5000)}
+
+/* Form */
+$('fc').innerHTML=COL.map((c,i)=>`<button type="button" data-c="${i}" style="--k:${c}" aria-label="Renk ${i+1}" aria-pressed="false"></button>`).join('');
+function setCol(i){color=i;$('fc').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c==i))}
+function openForm(e){
+  editId=e?e.id:null;$('fh').textContent=e?'Etkinliği düzenle':'Yeni etkinlik';$('fx').classList.toggle('hid',!e);$('fcal').classList.toggle('hid',!(e&&window.Android));
+  $('ft').value=e?e.t:'';$('fd').value=e?e.d:sel;$('fa').checked=e?!!e.ad:false;$('fs').value=e?e.s||'09:00':'09:00';$('fe').value=e?e.e||'':'10:00';
+  $('fr').value=e?String(e.r):'15';$('fp').value=e?e.rep:'n';$('fn').value=e?e.n||'':'';setCol(e?e.c||0:0);tog();
+  $('ov').classList.remove('hid');setTimeout(()=>$('ft').focus(),60);
+}
+const close=()=>$('ov').classList.add('hid');
+function tog(){$('tr').classList.toggle('hid',$('fa').checked)}
+$('fa').onchange=tog;$('fq').onclick=close;$('ov').onclick=e=>{if(e.target==$('ov'))close()};
+$('fc').onclick=e=>{const b=e.target.closest('button');if(b)setCol(+b.dataset.c)};
+$('fm').onsubmit=e=>{e.preventDefault();const t=$('ft').value.trim(),d=$('fd').value;
+  if(!t){$('ft').focus();toast('Lütfen bir başlık yazın');return}if(!/^\d{4}-\d\d-\d\d$/.test(d)){toast('Lütfen tarih seçin');return}
+  const o={id:editId||('e'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),t,d,ad:$('fa').checked,s:$('fs').value||'09:00',e:$('fe').value||'',r:+$('fr').value,rep:$('fp').value,c:color,n:$('fn').value.trim(),u:Date.now()};
+  const i=ev.findIndex(x=>x.id==o.id);if(i>=0)ev[i]=o;else ev.push(o);
+  persist(o);sel=d;const dd=P(d);view=new Date(dd.getFullYear(),dd.getMonth(),1);close();render();toast(editId?'Etkinlik güncellendi':'Etkinlik eklendi');
+  if(o.r>=0)askNotif();
+};
+$('fx').onclick=()=>{const i=ev.findIndex(x=>x.id==editId);if(i<0)return;const [o]=ev.splice(i,1);persist(o,1);close();render();
+  toast('Etkinlik silindi','Geri al',()=>{ev.push(o);persist(o);render()})};
+document.addEventListener('keydown',e=>{if(e.key=='Escape')close();if($('ov').classList.contains('hid')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){if(e.key=='ArrowLeft')mv(-1);if(e.key=='ArrowRight')mv(1)}});
+
+/* Gezinme */
+function mv(n){view=new Date(view.getFullYear(),view.getMonth()+n,1);render()}
+$('prev').onclick=()=>mv(-1);$('nxt').onclick=()=>mv(1);
+$('today').onclick=()=>{const d=new Date();sel=K(d);view=new Date(d.getFullYear(),d.getMonth(),1);render()};
+$('add').onclick=()=>openForm();
+$('grid').onclick=e=>{const b=e.target.closest('.c');if(!b)return;if(sel==b.dataset.k&&!b.classList.contains('o')){openForm();return}sel=b.dataset.k;const d=P(sel);
+  if(d.getMonth()!=view.getMonth())view=new Date(d.getFullYear(),d.getMonth(),1);render();
+  if(innerWidth<700)$('leaf').scrollIntoView({behavior:'smooth',block:'nearest'})};
+document.querySelector('.side').onclick=e=>{const b=e.target.closest('.ev');if(!b)return;
+  if(b.dataset.id){const o=ev.find(x=>x.id==b.dataset.id);if(o)openForm(o)}
+  else if(b.dataset.k){sel=b.dataset.k;const d=P(sel);view=new Date(d.getFullYear(),d.getMonth(),1);render();scrollTo({top:0,behavior:'smooth'})}};
+$('q').oninput=e=>{query=e.target.value.trim();renderUp()};
+let sx=null,sy=0;const g=$('grid');
+g.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+g.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)mv(dx<0?1:-1)},{passive:true});
+
+/* Hatırlatmalar: sayfa açıkken uyarı; telefon bildirimi için .ics aktarımı */
+let asked=false;
+function askNotif(){if(window.Android){try{Android.requestNotif()}catch(x){}return}if(asked)return;asked=true;try{if('Notification' in window&&Notification.permission=='default')Notification.requestPermission().catch(()=>{})}catch(e){}}
+function fired(){try{return JSON.parse(localStorage.getItem(LS+'f')||'{}')}catch(e){return{}}}
+function check(){
+  if(window.Android)return;
+  const n=Date.now(),f=fired();let ch=false;
+  for(const off of[0,1]){const k=K(add(new Date(),off));for(const e of on(k)){if(e.r<0)continue;
+    const [hh,mm]=(e.ad?'09:00':e.s).split(':').map(Number),st=P(k);st.setHours(hh,mm,0,0);const at=st-e.r*6e4,key=e.id+k;
+    if(n>=at&&n-at<36e5&&!f[key]){f[key]=1;ch=true;const msg=`${e.t} — ${e.ad?'tüm gün':e.s} (${off?'yarın':'bugün'})`;
+      toast('🔔 '+msg,'Tamam',()=>{},'al',6e4);try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(x){}
+      try{if(window.Notification&&Notification.permission=='granted')new Notification('Hatırlatma',{body:msg})}catch(x){}}}}
+  if(ch)try{localStorage.setItem(LS+'f',JSON.stringify(f))}catch(e){}
+}
+setInterval(check,2e4);
+
+/* .ics dışa aktarma — Samsung Takvim'e içe aktarınca hatırlatmalar telefonda çalışır */
+function ics(){
+  const x=s=>String(s).replace(/\\/g,'\\\\').replace(/[,;]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+  const dt=(k,t)=>k.replace(/-/g,'')+(t?'T'+t.replace(':','')+'00':'');
+  const stamp=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Fold Takvim//TR','CALSCALE:GREGORIAN'];
+  for(const e of ev){L.push('BEGIN:VEVENT','UID:'+e.id+'@foldtakvim','DTSTAMP:'+stamp,'SUMMARY:'+x(e.t));
+    if(e.ad)L.push('DTSTART;VALUE=DATE:'+dt(e.d),'DTEND;VALUE=DATE:'+dt(K(add(P(e.d),1))));
+    else{L.push('DTSTART:'+dt(e.d,e.s));if(e.e&&e.e>e.s)L.push('DTEND:'+dt(e.d,e.e))}
+    if(e.rep!='n')L.push('RRULE:FREQ='+{d:'DAILY',w:'WEEKLY',m:'MONTHLY',y:'YEARLY'}[e.rep]);
+    if(e.n)L.push('DESCRIPTION:'+x(e.n));
+    if(e.r>=0){const m=e.ad?540-e.r:-e.r;L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+x(e.t),'TRIGGER:'+(m<0?'-':'')+'PT'+Math.abs(m)+'M','END:VALARM')}
+    L.push('END:VEVENT')}
+  L.push('END:VCALENDAR');return L.join('\r\n');
+}
+let dl=null;
+$('exp').onclick=async()=>{
+  if(!ev.length){toast('Aktarılacak etkinlik yok');return}
+  if(!dl){toast('Dışa aktarma bu görünümde kullanılamıyor');return}
+  try{await dl.save({filename:'takvim.ics',data:ics()});toast('Dosyayı açıp Samsung Takvim ile içe aktarın',null,null,'',8000)}
+  catch(e){if(e&&e.code!='declined')toast(e&&e.code=='host_unavailable'?'Bu uygulama dosya kaydedemiyor; sayfayı tarayıcıda açın':'Dosya kaydedilemedi')}
+};
+
+function nativeSync(){
+  if(!window.Android)return;const out=[],n=Date.now();
+  for(let i=0;i<120&&out.length<300;i++){const k=K(add(new Date(),i)),d=P(k);
+    for(const e of on(k)){if(e.r<0)continue;const[hh,mm]=(e.ad?'09:00':e.s).split(':').map(Number);const st=P(k);st.setHours(hh,mm,0,0);
+      const at=st.getTime()-e.r*6e4;if(at>n)out.push({id:e.id+'_'+k,at,title:e.t,body:d.getDate()+' '+AY[d.getMonth()]+' '+GUN[d.getDay()]+' · '+(e.ad?'Tüm gün':e.s+(e.e?'–'+e.e:''))+(e.n?' · '+e.n:'')})}}
+  try{Android.sync(JSON.stringify(out))}catch(x){}
+}
+$('fcal').onclick=()=>{const o=ev.find(x=>x.id==editId);if(!o||!window.Android)return;
+  const b=P(o.d),en=P(o.d);if(o.ad){en.setDate(en.getDate()+1)}else{const[a,c]=o.s.split(':').map(Number);b.setHours(a,c,0,0);const[x,y]=(o.e&&o.e>o.s?o.e:o.s).split(':').map(Number);en.setHours(x,y,0,0);if(en<=b)en.setTime(b.getTime()+36e5)}
+  const rr=o.rep!='n'?'FREQ='+{d:'DAILY',w:'WEEKLY',m:'MONTHLY',y:'YEARLY'}[o.rep]:'';
+  try{Android.addToCalendar(o.t,b.getTime(),en.getTime(),!!o.ad,o.n||'',rr)}catch(x){toast('Takvim uygulaması açılamadı')}};
+window.__back=()=>{if(!$('ov').classList.contains('hid')){close();return true}if($('q').value){$('q').value='';query='';renderUp();return true}return false};
+window.__resume=()=>{render();nativeSync()};
+if(window.Android){$('exp').classList.add('hid');status('Bu telefonda saklanıyor · hatırlatmalar bildirim olarak gelir');nativeSync()}
+render();check();
+
+(async()=>{
+  try{const c=window.claude;if(!c||!c.use)return;
+    c.use('downloads').then(d=>{dl=d;if(!d)$('exp').classList.add('hid')});
+    const [d,u]=await Promise.all([c.use('db'),c.use('user')]);if(!d||!u){status('Kaydediliyor: yalnızca bu cihaz');return}
+    const id=await u.id();if(!id){status('Kaydediliyor: yalnızca bu cihaz');return}
+    db=d;col=db.collection('data/users/'+id);status('Senkronize ediliyor…');
+    const tm=setTimeout(()=>status('Bağlantı yavaş — değişiklikler bu cihazda tutuluyor'),1e4);
+    col.onSnapshot(s=>{clearTimeout(tm);const remote=s.docs.map(x=>({...x.data()}));
+      if(!ready){if(s.metadata&&s.metadata.fromCache)return;ready=true;const ids=new Set(remote.map(r=>r.id));
+        ev.filter(e=>!ids.has(e.id)).forEach(e=>{remote.push(e);col.doc(e.id).set(e).catch(()=>{})})}
+      ev=remote;cache();render();
+      status('Hesabınıza kaydediliyor · tüm cihazlarda');},()=>{clearTimeout(tm);status('Kaydediliyor: yalnızca bu cihaz')});
+  }catch(e){status('Kaydediliyor: yalnızca bu cihaz')}
+})();
+}
+</script>
+</body>
+</html>

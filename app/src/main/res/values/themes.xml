@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="red">#E30A17</color>
+    <color name="ic_bg">#E30A17</color>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/red</item>
+        <item name="android:colorAccent">@color/red</item>
+        <item name="android:statusBarColor">@color/red</item>
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>
